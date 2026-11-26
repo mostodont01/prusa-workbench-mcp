@@ -87,6 +87,11 @@ class Login:
         with self._lock:
             if self.proc and self.proc.poll() is None:
                 return {"started": False, "running": True}
+            if LINUX and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+                # a server without a screen (the mirror tablet): the login window can't open here
+                self.result = {"ok": False, "error": "This server has no screen for the sign-in window. On the laptop "
+                                                     "run: scripts/login-server.sh <this server's ssh name>"}
+                return {"started": False, "running": False}
             env = dict(os.environ, PYTHONPATH=str(REPO))
             self.result = None
             self.proc = subprocess.Popen([login_python(), "-m", "prusa_workbench.connect_login"], cwd=REPO, env=env,
