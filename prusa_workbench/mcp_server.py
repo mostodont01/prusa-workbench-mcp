@@ -7,6 +7,7 @@ from __future__ import annotations
 import functools
 import io
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -517,6 +518,16 @@ def preview(bed: str | None = None) -> list:
 
 
 @tool(name="slice")
+def _kick_mirror() -> None:
+    """New G-code: mirror it to the server now instead of waiting for the timer (scripts/install-server.sh sets the
+    timer up; without it this does nothing)."""
+    try:
+        subprocess.run(["systemctl", "--user", "start", "--no-block", "prusa-workbench-mirror.service"],
+                       capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def slice_beds(beds: list[str] | None = None, open_viewer: bool = True) -> str:
     """Slice beds with PrusaSlicer (in parallel, each with its own settings) into the job folder and show the
     result in the viewer. Does not print anything.
@@ -559,6 +570,7 @@ def slice_beds(beds: list[str] | None = None, open_viewer: bool = True) -> str:
             viewer = launch.URL
         except Exception as e:
             viewer = f"could not start the viewer: {e}"
+    _kick_mirror()
     return _out({"job": j.name, "beds": out, "viewer": viewer,
                  "note": "Nothing was sent to the printer. The user checks the result in the viewer and sends it from there."})
 
