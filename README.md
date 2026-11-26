@@ -121,6 +121,28 @@ Made for slow mobile data: slicing also writes `bed-N.gcode.gz` (about 4× small
 older jobs), sent with `Content-Encoding: gzip`, and the app keeps the last 12 beds it opened on the device, so a bed
 loads from the network only once per version. The browser still parses the G-code itself.
 
+### On an always-on server (laptop off)
+
+The viewer can also live on a small always-on Linux box (here: the home tablet `server`), so the phone app works
+when the laptop is closed. The laptop keeps slicing; the jobs are mirrored there.
+
+```sh
+scripts/install-server.sh server      # once (ssh host; sudo there without a password)
+scripts/login-server.sh server        # once: Prusa Connect login for the server (sign-in window opens here)
+```
+
+- **Server:** the viewer from GitHub as the systemd service `prusa-workbench-viewer` (system `python3`, stdlib only,
+  no PrusaSlicer there), HTTPS through `tailscale serve` on port **8443**: `https://<server>.<tailnet>.ts.net:8443`
+  → open on the phone, **Install app**. Re-run `install-server.sh` to update it.
+- **Mirror** (`python -m prusa_workbench.mirror server`, a systemd user timer on the laptop every 2 minutes, and right
+  after each slice): copies the job folders with rsync (not `_cache`, profiles, logs) and first makes what the server
+  can't: `bed-N.gcode.gz` for the phone and `bed-N.bgcode` for sending (a bed where that fails isn't retried until
+  it's sliced again). Jobs deleted on the laptop disappear there; jobs deleted on the server (from the phone) go to
+  the laptop's trash too instead of coming back.
+- **Prusa Connect:** the server needs its own login (refresh tokens rotate, so two machines can't share one);
+  `login-server.sh` opens the normal sign-in window on the laptop and puts the tokens on the server.
+- **Save to USB** on the server would write to a stick in the server, so use it from the laptop.
+
 ## Prusa Connect
 
 Prusa Connect has no official upload API, so this does what PrusaSlicer does: log in to your Prusa Account with
