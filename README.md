@@ -128,7 +128,7 @@ when the laptop is closed. The laptop keeps slicing; the jobs are mirrored there
 
 ```sh
 scripts/install-server.sh server      # once (ssh host; sudo there without a password)
-scripts/login-server.sh server        # once: Prusa Connect login for the server (sign-in window opens here)
+scripts/login-server.sh server        # once: Prusa Connect login for the server, in Firefox (--window: login window)
 ```
 
 - **Server:** the viewer from GitHub as the systemd service `prusa-workbench-viewer` (system `python3`, stdlib only,

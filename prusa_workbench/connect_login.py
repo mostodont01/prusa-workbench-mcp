@@ -125,6 +125,44 @@ def _capture_pywebview(start_url, prefix, title, timeout):
     return got.get("url")
 
 
+def capture_redirect_browser(start_url: str, prefix: str = SCHEME, timeout: float = TIMEOUT,
+                             browser: str | None = None, run=None) -> str | None:
+    """Linux: sign in in your normal browser (Firefox: already logged in with Google etc.) instead of a window.
+    For the login only, a small handler becomes the system's prusaslicer:// app (the browser asks "open with...?":
+    allow it); it hands the redirect back here, then PrusaSlicer gets its link type back."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+    run = run or subprocess.run
+    scheme = "x-scheme-handler/" + prefix.split(":", 1)[0]
+    work = Path.home() / ".cache" / "prusa-workbench" / f"login-{os.getpid()}"
+    work.mkdir(parents=True, exist_ok=True)
+    out = work / "redirect"
+    handler = work / "handler.py"
+    handler.write_text(f"import sys, pathlib\npathlib.Path({str(out)!r}).write_text(sys.argv[1] if len(sys.argv) > 1 else '')\n")
+    apps = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "applications"
+    apps.mkdir(parents=True, exist_ok=True)
+    desktop = apps / "prusa-workbench-login.desktop"
+    desktop.write_text("[Desktop Entry]\nType=Application\nName=Prusa Workbench login\nNoDisplay=true\n"
+                       f"Exec=/usr/bin/python3 {handler} %u\nMimeType={scheme};\n")
+    before = run(["xdg-mime", "query", "default", scheme], capture_output=True, text=True).stdout.strip()
+    try:
+        run(["xdg-mime", "default", desktop.name, scheme], check=True)
+        cmd = [browser] if browser else ([shutil.which("firefox")] if shutil.which("firefox") else ["xdg-open"])
+        subprocess.Popen([*cmd, start_url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if out.exists() and out.read_text().startswith(prefix):
+                return out.read_text().strip()
+            time.sleep(0.3)
+        return None
+    finally:
+        if before:
+            run(["xdg-mime", "default", before, scheme])
+        desktop.unlink(missing_ok=True)
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def _safe(fn):
     try:
         return fn()
@@ -132,7 +170,9 @@ def _safe(fn):
         return None
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    in_browser = "--browser" in argv
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = secrets.token_urlsafe(16)
@@ -140,7 +180,10 @@ def main() -> int:
         "client_id": connect.CLIENT_ID, "response_type": "code", "redirect_uri": connect.REDIRECT_URI,
         "scope": connect.SCOPE, "code_challenge": challenge, "code_challenge_method": "S256", "state": state})
     try:
-        uri = capture_redirect(url)
+        if in_browser:
+            print("Sign in in the browser; when it asks to open the link with \"Prusa Workbench login\", allow it.",
+                  file=sys.stderr)
+        uri = capture_redirect_browser(url) if in_browser else capture_redirect(url)
     except Exception as e:
         print(json.dumps({"ok": False, "error": str(e)}))
         return 2
