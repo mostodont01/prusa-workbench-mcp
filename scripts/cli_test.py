@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from prusa_workbench import config, mesh  # noqa: E402
 from prusa_workbench.job import Job  # noqa: E402
 
-MODELS = Path.home() / "Programming/robots/robocars/modelling/fit_test"
+MODELS = Path.home() / "Projects/robots/robocars/modelling/fit_test"
 
 
 def main() -> None:
