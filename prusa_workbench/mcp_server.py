@@ -517,7 +517,6 @@ def preview(bed: str | None = None) -> list:
     return [text, Image(data=j.preview(b.name), format="png")]
 
 
-@tool(name="slice")
 def _kick_mirror() -> None:
     """New G-code: mirror it to the server now instead of waiting for the timer (scripts/install-server.sh sets the
     timer up; without it this does nothing)."""
@@ -528,6 +527,7 @@ def _kick_mirror() -> None:
         pass
 
 
+@tool(name="slice")
 def slice_beds(beds: list[str] | None = None, open_viewer: bool = True) -> str:
     """Slice beds with PrusaSlicer (in parallel, each with its own settings) into the job folder and show the
     result in the viewer. Does not print anything.
